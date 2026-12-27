@@ -1,76 +1,78 @@
 package com.hubspeedy.aetheriaforest;
-import android.content.*;
-import android.graphics.*;
-import android.os.*;
+
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.os.Handler;
+import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
-import java.text.SimpleDateFormat;
-import java.util.*;
+import android.view.SurfaceHolder;
+
 public class ForestWallpaperService extends WallpaperService {
-  @Override public Engine onCreateEngine() { return new E(); }
-  class E extends Engine {
-    final Handler h = new Handler(Looper.getMainLooper());
-    boolean vis; int t, eventT; String event;
-    final BroadcastReceiver rx = new BroadcastReceiver() {
-      @Override public void onReceive(Context c, Intent i) {
-        if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { event = "unlock"; eventT = 0; }
-        else if (Intent.ACTION_POWER_CONNECTED.equals(i.getAction())) { event = "charge"; eventT = 0; }
-      }
-    };
-    final Runnable loop = new Runnable() {
-      @Override public void run() { if (vis) { draw(); h.postDelayed(this, 50); } }
-    };
-    void px(Canvas c, float x, float y, float w, float h, int col) {
-      Paint p = new Paint(); p.setColor(col);
-      c.drawRect(x, y, x + w, y + h, p);
+    @Override
+    public Engine onCreateEngine() {
+        return new ForestEngine();
     }
-    @Override public void onCreate(android.view.SurfaceHolder sh) {
-      super.onCreate(sh);
-      IntentFilter f = new IntentFilter();
-      f.addAction(Intent.ACTION_USER_PRESENT);
-      f.addAction(Intent.ACTION_POWER_CONNECTED);
-      registerReceiver(rx, f);
-    }
-    @Override public void onVisibilityChanged(boolean v) {
-      vis = v; h.removeCallbacks(loop); if (v) h.post(loop);
-    }
-    @Override public void onDestroy() {
-      vis = false; h.removeCallbacks(loop);
-      try { unregisterReceiver(rx); } catch (Exception ignored) {}
-      super.onDestroy();
-    }
-    void draw() {
-      Canvas c = null;
-      try {
-        c = getSurfaceHolder().lockCanvas();
-        if (c == null) return;
-        t++;
-        if (event != null) { eventT++; if (eventT > 90) { event = null; eventT = 0; } }
-        c.drawColor(Color.BLACK);
-        Paint p = new Paint(); p.setColor(Color.WHITE); p.setTextSize(36f); p.setTextAlign(Paint.Align.CENTER);
-        String clk = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
-        c.drawText(clk, c.getWidth() / 2f, 64f, p);
-        float w = c.getWidth(), hgt = c.getHeight(), gy = hgt * 0.78f;
-        int scroll = (int) ((t * 3L) % 120L);
-        for (int y = -120 + scroll; y < hgt; y += 120) {
-          px(c, 16, y, 24, 70, 0xFF333333); px(c, w - 40, y + 40, 24, 70, 0xFF282828);
+
+    private class ForestEngine extends Engine {
+        private final Handler handler = new Handler(Looper.getMainLooper());
+        private final Paint bgPaint = new Paint();
+        private final Paint treePaint = new Paint();
+        private boolean visible = false;
+        private float phase = 0f;
+
+        private final Runnable drawRunner = new Runnable() {
+            @Override
+            public void run() {
+                drawFrame();
+            }
+        };
+
+        ForestEngine() {
+            bgPaint.setColor(Color.rgb(8, 18, 14));
+            treePaint.setColor(Color.rgb(46, 204, 113));
+            treePaint.setStyle(Paint.Style.FILL);
         }
-        float dX = "unlock".equals(event) ? -eventT * 5f : ((t * 2f) % (w + 80f)) - 40f;
-        float wX = "unlock".equals(event) ? w + eventT * 5f : w - ((t * 2.5f) % (w + 90f));
-        px(c, dX, gy - 26, 28, 14, 0xFFCCCCCC); px(c, wX, gy - 22, 32, 14, 0xFFAAAAAA);
-        float mx = w / 2f, bob = (t / 6) % 2 == 0 ? 0f : -6f;
-        if ("charge".equals(event)) {
-          px(c, mx - 14, gy - 18, 28, 18, 0xFFFFFFFF);
-          px(c, mx + 28, gy - 14 + (t % 4), 16, 14, 0xFFFFFFFF);
-        } else {
-          px(c, mx - 10, gy - 44 + bob, 20, 32, 0xFFFFFFFF);
-          px(c, mx - 8, gy - 58 + bob, 16, 14, 0xFFFFFFFF);
-          if ("unlock".equals(event) && eventT < 35) {
-            px(c, mx + 12, gy - 54, 34, 10, 0xFFFFFFFF);
-            for (int i = 0; i < 6; i++) px(c, mx + i * 24, gy - 90 - eventT * 2 + (i % 2) * 14, 12, 8, 0xFFFFFFFF);
-            px(c, mx - 30, gy - 78, 16, 12, 0xFFFFFFFF); px(c, mx + 14, gy - 78, 16, 12, 0xFFFFFFFF);
-          }
+
+        @Override
+        public void onVisibilityChanged(boolean visible) {
+            this.visible = visible;
+            handler.removeCallbacks(drawRunner);
+            if (visible) {
+                handler.post(drawRunner);
+            }
         }
-      } finally { if (c != null) getSurfaceHolder().unlockCanvasAndPost(c); }
+
+        @Override
+        public void onSurfaceDestroyed(SurfaceHolder holder) {
+            super.onSurfaceDestroyed(holder);
+            visible = false;
+            handler.removeCallbacks(drawRunner);
+        }
+
+        private void drawFrame() {
+            SurfaceHolder holder = getSurfaceHolder();
+            Canvas canvas = null;
+            try {
+                canvas = holder.lockCanvas();
+                if (canvas != null) {
+                    canvas.drawRect(0, 0, canvas.getWidth(), canvas.getHeight(), bgPaint);
+                    float sway = (float) Math.sin(phase) * 18f;
+                    float baseY = canvas.getHeight() * 0.78f;
+                    for (int i = 0; i < 5; i++) {
+                        float x = (canvas.getWidth() / 6f) * (i + 1);
+                        canvas.drawRect(x - 10 + sway, baseY - 220, x + 10 + sway, baseY, treePaint);
+                    }
+                }
+            } finally {
+                if (canvas != null) {
+                    holder.unlockCanvasAndPost(canvas);
+                }
+            }
+            phase += 0.04f;
+            if (visible) {
+                handler.postDelayed(drawRunner, 33L);
+            }
+        }
     }
-  }
 }
