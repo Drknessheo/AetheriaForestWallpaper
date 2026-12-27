@@ -9,4 +9,8 @@
 <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
 <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper"/>
 </service>
+<service android:name=".ForestDreamService" android:label="Aetheria Forest Screensaver" android:permission="android.permission.BIND_DREAM_SERVICE" android:exported="true">
+<intent-filter><action android:name="android.service.dreams.DreamService"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+<meta-data android:name="android.service.dream" android:resource="@xml/dream"/>
+</service>
 </application></manifest>

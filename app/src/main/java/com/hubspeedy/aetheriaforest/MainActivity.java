@@ -12,4 +12,6 @@ Button col=new Button(this);col.setText("Mode: COLOUR 8-BIT");
 col.setOnClickListener(v->getSharedPreferences("a",0).edit().putString("mode","colour").apply());l.addView(col);
 Button aod=new Button(this);aod.setText("Mode: AOD WHITE (Always-On)");
 aod.setOnClickListener(v->getSharedPreferences("a",0).edit().putString("mode","aod").apply());l.addView(aod);
+Button dr=new Button(this);dr.setText("Set as Screensaver (unused / charging)");
+dr.setOnClickListener(v->startActivity(new Intent("android.settings.DREAM_SETTINGS")));l.addView(dr);
 setContentView(l);}}
